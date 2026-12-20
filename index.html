@@ -50,7 +50,9 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-actio
 
 /* ---------- Menu ---------- */
 #menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:auto;
-  background:linear-gradient(180deg,rgba(8,12,20,.55),rgba(8,12,20,.82));padding:16px;touch-action:pan-y}
+  background:linear-gradient(180deg,rgba(8,12,20,.62),rgba(8,12,20,.88));padding:16px;touch-action:pan-y}
+#menu.insettings{background:rgba(8,12,20,.95)}
+#menu.insettings h1{font-size:28px;margin-bottom:4px;letter-spacing:.1em}
 #menu.hide{display:none}
 .panel{width:min(920px,100%);margin:auto;text-align:center}
 h1{margin:0;font-size:clamp(30px,7vw,56px);letter-spacing:.14em;font-weight:900;
@@ -66,7 +68,25 @@ h1{margin:0;font-size:clamp(30px,7vw,56px);letter-spacing:.14em;font-weight:900;
 .card .best{font-size:12px;opacity:.9;font-variant-numeric:tabular-nums}
 .card .go{margin-top:10px;display:block;text-align:center;background:#ff8a3d;color:#171717;font-weight:800;border-radius:10px;padding:8px}
 #help{margin-top:18px;font-size:12px;opacity:.7;line-height:1.6}
-#resume{margin-top:14px;display:none;background:transparent;border:2px solid rgba(255,255,255,.5);color:#fff;font-weight:700;border-radius:12px;padding:9px 22px;font-size:15px;cursor:pointer}
+#mbar{margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.mb{background:transparent;border:2px solid rgba(255,255,255,.5);color:#fff;font-weight:700;border-radius:12px;padding:9px 22px;font-size:15px;cursor:pointer;touch-action:manipulation}
+.mb:active{background:rgba(255,255,255,.15)}
+#resume{display:none}
+#settings{display:none;text-align:left;max-width:640px;margin:0 auto}
+#menu.insettings #cards,#menu.insettings #help,#menu.insettings .sub,#menu.insettings #mbar{display:none}
+#menu.insettings #settings{display:block}
+#settings h2{margin:0 0 6px;font-size:26px;text-align:center}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;padding:8px 4px;border-bottom:1px solid rgba(255,255,255,.12);flex-wrap:wrap}
+.srow.dis{opacity:.4;pointer-events:none}
+.slab{font-weight:600;font-size:15px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.seg button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:10px;padding:7px 12px;font-size:14px;cursor:pointer;touch-action:manipulation;min-height:36px}
+.seg button.on{background:#ff8a3d;color:#171717;border-color:#ff8a3d;font-weight:700}
+.seg input[type=range]{width:min(230px,48vw);accent-color:#ff8a3d}
+.sval{min-width:44px;text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+#padst{font-size:13px;opacity:.85;max-width:60%}
+.sfoot{text-align:center;margin-top:14px}
+.navf{outline:3px solid #ffd27a;outline-offset:2px}
 kbd{background:rgba(255,255,255,.15);border-radius:5px;padding:1px 6px;font-family:inherit}
 @media (max-width:600px){
   .ib{width:36px;height:36px;font-size:17px;border-radius:10px}
@@ -105,8 +125,15 @@ kbd{background:rgba(255,255,255,.15);border-radius:5px;padding:1px 6px;font-fami
     <h1>DUST RUNNER</h1>
     <div class="sub">Low-poly 4x4 offroad &middot; independent raycast suspension on all four wheels</div>
     <div id="cards"></div>
-    <div id="help"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows drive &middot; <kbd>Space</kbd> handbrake &middot; <kbd>R</kbd> flip upright / back to road &middot; <kbd>M</kbd> mute &middot; <kbd>Esc</kbd> menu<br>Touch devices: on-screen buttons appear automatically (toggle with the pad icon).</div>
-    <button id="resume">Resume</button>
+    <div id="help"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows drive &middot; <kbd>Space</kbd> handbrake &middot; <kbd>R</kbd> flip upright / back to road &middot; <kbd>M</kbd> mute &middot; <kbd>N</kbd> collisions &middot; <kbd>Esc</kbd> menu<br>Touch buttons appear automatically on touch devices. Game controllers work too (see Settings).</div>
+    <div id="mbar"><button class="mb" id="bSettings">&#9881; Settings</button><button class="mb" id="resume">Resume</button></div>
+    <div id="settings">
+      <h2>Settings</h2>
+      <div id="srows"></div>
+      <div class="srow"><span class="slab">Controller</span><span id="padst">No controller detected</span></div>
+      <div class="srow"><span></span><div class="seg"><button id="padRemap">Remap buttons</button><button id="padSkip" style="display:none">Skip</button><button id="padCancel" style="display:none">Cancel</button><button id="padReset">Reset</button></div></div>
+      <div class="sfoot"><button class="mb" id="sBack">&#8592; Back</button></div>
+    </div>
   </div>
 </div>
 
@@ -369,6 +396,10 @@ const WHEELS=[
 ].map(w=>Object.assign(w,{arm:new V3(),cp:new V3(),n:new V3(0,1,0),x:0,t:0,contact:false,len:PHYS.restLen,visLen:PHYS.restLen,spin:0,spinVel:0,surf:1,ar:0,fs:0,slipAmt:0}));
 const BODY_PTS=[[-0.8,-0.42,-1.9],[0.8,-0.42,-1.9],[-0.8,-0.42,1.9],[0.8,-0.42,1.9],[-0.7,0.75,-0.4],[0.7,0.75,-0.4],[-0.7,0.75,0.8],[0.7,0.75,0.8]];
 const IX=1.3*PHYS.mass/12*(1.0*1.0+4.0*4.0), IY=1.3*PHYS.mass/12*(1.8*1.8+4.0*4.0), IZ=1.3*PHYS.mass/12*(1.8*1.8+1.0*1.0);
+const COL={n:0,d:new Float32Array(256),on:true,hit:0,rest:0.18}; // scenery colliders near the car (x,z,radius,top), refilled every frame
+const COL_PTS=BODY_PTS.concat([[-1.15,0,-1.35],[1.15,0,-1.35],[-1.15,0,1.3],[1.15,0,1.3],      // wheels
+  [-0.4,-0.3,-1.95],[0,-0.3,-1.95],[0.4,-0.3,-1.95],[-0.4,-0.3,1.95],[0,-0.3,1.95],[0.4,-0.3,1.95], // bumpers (no gaps: thin cacti must not slip through)
+  [-0.85,-0.3,-0.5],[0.85,-0.3,-0.5],[-0.85,-0.3,0.4],[0.85,-0.3,0.4]]);                              // sides
 
 const _up=new V3(),_fwd=new V3(),_rgt=new V3(),_F=new V3(),_T=new V3(),_m=new V3(),_p=new V3(),_a=new V3(),_b=new V3(),_c=new V3(),
       _fw=new V3(),_lw=new V3(),_vm=new V3(),_qi=new Q(),_tl=new V3(),_wl=new V3();
@@ -399,7 +430,7 @@ function stepPhysics(dt,inp){
   if(inp.gas&&!inp.brake)drive=1;
   else if(inp.brake&&!inp.gas){if(vF>1.2)braking=true;else drive=-1;}
   let Fe=0;
-  if(drive>0)Fe=P.engineForce*clamp(1-vF/P.maxSpeed,0,1)*0.25;
+  if(drive>0)Fe=P.engineForce*clamp(1-vF/P.maxSpeed,0,1)*0.25*(inp.thr===undefined?1:inp.thr);
   else if(drive<0)Fe=-P.engineForce*0.55*clamp(1+vF/P.reverseMax,0,1)*0.25;
 
   _F.set(0,-M*P.gravity,0);_T.set(0,0,0);
@@ -425,7 +456,7 @@ function stepPhysics(dt,inp){
         _p.set(_m.x-_up.x*t,_m.y-_up.y*t,_m.z-_up.z*t);w.cp.copy(_p);
         const e=0.6,hx=(H(_p.x+e,_p.z)-H(_p.x-e,_p.z))/(2*e),hz=(H(_p.x,_p.z+e)-H(_p.x,_p.z-e))/(2*e);
         const il=1/Math.sqrt(hx*hx+1+hz*hz);w.n.set(-hx*il,il,-hz*il);
-        H(_p.x,_p.z);w.surf=S.grip;
+        w.surf=S.grip;
       }
     }
   }
@@ -507,6 +538,37 @@ function stepPhysics(dt,inp){
   }
   // ---- air drag ----
   _F.addScaledVector(Car.vel,-P.drag*Car.vel.length());
+
+  // ---- scenery collisions: impulses at body + wheel contact points (soft, arcade-friendly bounce) ----
+  if(COL.n>0){
+    for(let i=0;i<COL_PTS.length;i++){
+      const bp=COL_PTS[i];
+      _a.set(bp[0],bp[1],bp[2]).applyQuaternion(q);
+      const px=Car.pos.x+_a.x,py=Car.pos.y+_a.y,pz=Car.pos.z+_a.z;
+      for(let c=0;c<COL.n;c++){
+        const o=c*4,dx=px-COL.d[o],dz=pz-COL.d[o+1],r=COL.d[o+2];
+        if(dx*dx+dz*dz>=r*r||py>COL.d[o+3])continue;
+        let d=Math.sqrt(dx*dx+dz*dz),nx,nz;
+        if(d<1e-3){nx=-_fwd.x;nz=-_fwd.z;d=0;}else{nx=dx/d;nz=dz/d;}
+        const pen=r-d;
+        _vm.crossVectors(Car.ang,_a).add(Car.vel);
+        const vn=_vm.x*nx+_vm.z*nz;
+        Car.pos.x+=nx*pen*0.5;Car.pos.z+=nz*pen*0.5;         // push out of the object
+        if(vn<0){
+          _b.set(nx,0,nz);_qi.copy(q).invert();
+          _tl.copy(_a).applyQuaternion(_qi);_wl.copy(_b).applyQuaternion(_qi);
+          _c.crossVectors(_tl,_wl);
+          const den=1/M+_c.x*_c.x/IX+_c.y*_c.y/IY+_c.z*_c.z/IZ;
+          const J=-(1+COL.rest)*vn/den;
+          Car.vel.x+=nx*J/M;Car.vel.z+=nz*J/M;
+          _tl.set(_c.x*J/IX,_c.y*J/IY,_c.z*J/IZ).applyQuaternion(q);Car.ang.add(_tl);
+          const tx=_vm.x-nx*vn,tz=_vm.z-nz*vn,tm=Math.sqrt(tx*tx+tz*tz);
+          if(tm>1e-3){const Jt=Math.min(0.35*J,M*tm*0.3);Car.vel.x-=tx/tm*Jt/M;Car.vel.z-=tz/tm*Jt/M;}
+          if(-vn>COL.hit)COL.hit=-vn;
+        }
+      }
+    }
+  }
 
   // ---- integrate (semi-implicit Euler) ----
   Car.vel.addScaledVector(_F,dt/M);
@@ -709,7 +771,9 @@ for(const T of TRACKS){const p=T.pal;for(const k in p)p[k+'c']=rgb(p[k]);}
 // =====================================================================
 const _qs=(typeof location!=='undefined'&&location.search)||'';
 const LOW=/[?&]q=low/.test(_qs)||(!/[?&]q=high/.test(_qs)&&(navigator.hardwareConcurrency||8)<=4); // low-end: smaller draw distance
-const CH=48,SEG=24,STEP=CH/SEG,RAD=LOW?2:3,GRID=2*RAD+1,BW=SEG+3,FOG_FAR=RAD*CH-4;
+const CH=48,SEG=24,STEP=CH/SEG,RAD_MAX=3,GRID=2*RAD_MAX+1,BW=SEG+3;
+let DENS=1;                                   // scenery density 0..1 (settings)
+let RAD=RAD_MAX,FOG_FAR=RAD*CH-4;
 const idxArr=new Uint16Array(SEG*SEG*6);
 (function(){let k=0;for(let j=0;j<SEG;j++)for(let i=0;i<SEG;i++){const a=j*(SEG+1)+i,b=a+1,c=a+SEG+1,d=c+1;idxArr[k++]=a;idxArr[k++]=c;idxArr[k++]=b;idxArr[k++]=b;idxArr[k++]=c;idxArr[k++]=d;}})();
 const sharedIndex=new THREE.BufferAttribute(idxArr,1);
@@ -726,44 +790,50 @@ function makeChunk(){
   pa.setUsage(THREE.DynamicDrawUsage);na.setUsage(THREE.DynamicDrawUsage);ca.setUsage(THREE.DynamicDrawUsage);
   g.setAttribute('position',pa);g.setAttribute('normal',na);g.setAttribute('color',ca);g.setIndex(sharedIndex);
   const mesh=new THREE.Mesh(g,terrainMat);mesh.frustumCulled=false;mesh.visible=false;scene.add(mesh);
-  const ch={mesh,pos,nor,col,pa,na,ca,decor:[],cx:0,cz:0,sphere:new THREE.Sphere()};
+  const ch={mesh,pos,nor,col,pa,na,ca,decor:[],cx:0,cz:0,sphere:new THREE.Sphere(),cl:new Float32Array(64),nc:0};
   allChunks.push(ch);return ch;
 }
 for(let i=0;i<GRID*GRID+6;i++)chunkPool.push(makeChunk());
 
-function buildChunk(ch,cx,cz){
+// A chunk is built by a generator that yields after every row, so the work can be spread over
+// several frames (a time budget per frame) instead of one big hitch each time you cross a chunk edge.
+function* chunkJob(ch,cx,cz){
   const ox=cx*CH,oz=cz*CH;
-  for(let j=-1;j<=SEG+1;j++)for(let i=-1;i<=SEG+1;i++){
-    const k=(j+1)*BW+(i+1);Hs[k]=H(ox+i*STEP,oz+j*STEP);Ws[k]=S.w;
+  for(let j=-1;j<=SEG+1;j++){
+    for(let i=-1;i<=SEG+1;i++){const k=(j+1)*BW+(i+1);Hs[k]=H(ox+i*STEP,oz+j*STEP);Ws[k]=S.w;}
+    yield;
   }
   const pal=TRACK.pal,g1=pal.g1c,g2=pal.g2c,rk=pal.rockc,r1=pal.road1c,r2=pal.road2c,hi=pal.hic;
   const pos=ch.pos,nor=ch.nor,col=ch.col;let minY=1e9,maxY=-1e9;
-  for(let j=0;j<=SEG;j++)for(let i=0;i<=SEG;i++){
-    const k=(j+1)*BW+(i+1),v=(j*(SEG+1)+i)*3,h=Hs[k];
-    pos[v]=i*STEP;pos[v+1]=h;pos[v+2]=j*STEP;
-    if(h<minY)minY=h;if(h>maxY)maxY=h;
-    const dx=(Hs[k+1]-Hs[k-1])/(2*STEP),dz=(Hs[k+BW]-Hs[k-BW])/(2*STEP),il=1/Math.sqrt(dx*dx+1+dz*dz);
-    nor[v]=-dx*il;nor[v+1]=il;nor[v+2]=-dz*il;
-    const n=hash2(cx*SEG+i,cz*SEG+j),w=Ws[k];
-    let r=g1[0]+(g2[0]-g1[0])*n,g=g1[1]+(g2[1]-g1[1])*n,b=g1[2]+(g2[2]-g1[2])*n;
-    const th=smooth(8,32,h)*0.55;r+=(hi[0]-r)*th;g+=(hi[1]-g)*th;b+=(hi[2]-b)*th;
-    const sl=1-smooth(0.72,0.93,il);
-    r+=(rk[0]-r)*sl;g+=(rk[1]-g)*sl;b+=(rk[2]-b)*sl;
-    const rw=1-w;
-    if(rw>0){
-      const a=Math.pow(rw,0.55),rr=r1[0]+(r2[0]-r1[0])*n,rg=r1[1]+(r2[1]-r1[1])*n,rb=r1[2]+(r2[2]-r1[2])*n;
-      r+=(rr-r)*a;g+=(rg-g)*a;b+=(rb-b)*a;
+  for(let j=0;j<=SEG;j++){
+    for(let i=0;i<=SEG;i++){
+      const k=(j+1)*BW+(i+1),v=(j*(SEG+1)+i)*3,h=Hs[k];
+      pos[v]=i*STEP;pos[v+1]=h;pos[v+2]=j*STEP;
+      if(h<minY)minY=h;if(h>maxY)maxY=h;
+      const dx=(Hs[k+1]-Hs[k-1])/(2*STEP),dz=(Hs[k+BW]-Hs[k-BW])/(2*STEP),il=1/Math.sqrt(dx*dx+1+dz*dz);
+      nor[v]=-dx*il;nor[v+1]=il;nor[v+2]=-dz*il;
+      const n=hash2(cx*SEG+i,cz*SEG+j),w=Ws[k];
+      let r=g1[0]+(g2[0]-g1[0])*n,g=g1[1]+(g2[1]-g1[1])*n,b=g1[2]+(g2[2]-g1[2])*n;
+      const th=smooth(8,32,h)*0.55;r+=(hi[0]-r)*th;g+=(hi[1]-g)*th;b+=(hi[2]-b)*th;
+      const sl=1-smooth(0.72,0.93,il);
+      r+=(rk[0]-r)*sl;g+=(rk[1]-g)*sl;b+=(rk[2]-b)*sl;
+      const rw=1-w;
+      if(rw>0){
+        const a=Math.pow(rw,0.55),rr=r1[0]+(r2[0]-r1[0])*n,rg=r1[1]+(r2[1]-r1[1])*n,rb=r1[2]+(r2[2]-r1[2])*n;
+        r+=(rr-r)*a;g+=(rg-g)*a;b+=(rb-b)*a;
+      }
+      const sh=0.94+n*0.1;
+      col[v]=r*sh;col[v+1]=g*sh;col[v+2]=b*sh;
     }
-    const sh=0.94+n*0.1;
-    col[v]=r*sh;col[v+1]=g*sh;col[v+2]=b*sh;
+    yield;
   }
   ch.pa.needsUpdate=true;ch.na.needsUpdate=true;ch.ca.needsUpdate=true;
   ch.mesh.position.set(ox,0,oz);
   ch.sphere.center.set(ox+CH/2,(minY+maxY)/2,oz+CH/2);
   ch.sphere.radius=CH*0.71+(maxY-minY)/2+7;
-  ch.cx=cx;ch.cz=cz;ch.mesh.visible=true;
-  // decor
+  ch.cx=cx;ch.cz=cz;
   const cfg=TRACK.decor||[];
+  ch.nc=0;
   for(let d=0;d<ch.decor.length;d++){
     const im=ch.decor[d],c=cfg[d];
     for(let k=0;k<c.count;k++){
@@ -772,37 +842,76 @@ function buildChunk(ch,cx,cz){
       const sc=c.smin+(c.smax-c.smin)*hash2(cx*17+k*29+d,cz*23+k*5);
       dummy.position.set(px,y-0.05*sc,pz);
       dummy.rotation.set(0,hash2(cx+k*3,cz-k*5+d)*6.283,0);
-      if(w<c.minW)dummy.scale.set(0,0,0);else dummy.scale.set(sc,sc*c.hmul,sc);
+      if(k>=Math.ceil(c.count*DENS)||w<c.minW)dummy.scale.set(0,0,0);
+      else{
+        dummy.scale.set(sc,sc*c.hmul,sc);
+        if(c.cr){const hg=c.th*sc*c.hmul;if(hg>=0.5&&ch.nc<16){const o=ch.nc*4;ch.cl[o]=px;ch.cl[o+1]=pz;ch.cl[o+2]=c.cr*sc;ch.cl[o+3]=y+hg;ch.nc++;}}   // only objects tall enough to matter are solid
+      }
       dummy.updateMatrix();im.setMatrixAt(k,dummy.matrix);
+      if((k&1)===1)yield;
     }
-    im.instanceMatrix.needsUpdate=true;im.visible=true;
+    im.instanceMatrix.needsUpdate=true;
   }
 }
 function releaseChunk(ch){
   ch.mesh.visible=false;for(const m of ch.decor)m.visible=false;chunkPool.push(ch);
 }
 const ckey=(cx,cz)=>(cx+32768)*65536+(cz+32768);
-let lastCX=1e9,lastCZ=1e9;const need=[];
-function updateChunks(force){
+const CHUNK_BUDGET=2.5;   // ms of terrain building per frame
+let lastCX=1e9,lastCZ=1e9,job=null;const need=[];
+function applyRadius(r){   // draw distance (chunk rings) + matching fog
+  if(r===RAD)return;
+  RAD=r;FOG_FAR=RAD*CH-4;
+  if(scene.fog){scene.fog.near=FOG_FAR*0.32;scene.fog.far=FOG_FAR;}
+  lastCX=lastCZ=1e9;       // forces the chunk set to be re-evaluated
+}
+function nextJob(){
+  while(need.length){
+    const n=need.shift();
+    if(Math.abs(n.cx-lastCX)>RAD||Math.abs(n.cz-lastCZ)>RAD||chunkMap.has(ckey(n.cx,n.cz)))continue;
+    const ch=chunkPool.pop();
+    if(!ch){need.unshift(n);return null;}
+    return {ch:ch,cx:n.cx,cz:n.cz,gen:chunkJob(ch,n.cx,n.cz)};
+  }
+  return null;
+}
+function updateChunks(force,budget){
   const cx=Math.floor(Car.pos.x/CH),cz=Math.floor(Car.pos.z/CH);
   if(cx!==lastCX||cz!==lastCZ){
     lastCX=cx;lastCZ=cz;
     for(const [k,ch] of chunkMap){if(Math.abs(ch.cx-cx)>RAD||Math.abs(ch.cz-cz)>RAD){chunkMap.delete(k);releaseChunk(ch);}}
+    if(job&&(Math.abs(job.cx-cx)>RAD||Math.abs(job.cz-cz)>RAD)){chunkPool.push(job.ch);job=null;}
     need.length=0;
     for(let dz=-RAD;dz<=RAD;dz++)for(let dx=-RAD;dx<=RAD;dx++)if(!chunkMap.has(ckey(cx+dx,cz+dz)))need.push({cx:cx+dx,cz:cz+dz,d:dx*dx+dz*dz});
     need.sort((a,b)=>a.d-b.d);
   }
-  let budget=force?1e9:1;
-  while(need.length&&budget-->0){
-    const n=need.shift();
-    if(Math.abs(n.cx-lastCX)>RAD||Math.abs(n.cz-lastCZ)>RAD||chunkMap.has(ckey(n.cx,n.cz)))continue;
-    const ch=chunkPool.pop();if(!ch)break;
-    buildChunk(ch,n.cx,n.cz);chunkMap.set(ckey(n.cx,n.cz),ch);
+  const t0=performance.now();
+  for(;;){
+    if(!job){job=nextJob();if(!job)return;}
+    let r=job.gen.next();
+    while(!r.done&&(force||performance.now()-t0<budget))r=job.gen.next();
+    if(!r.done)return;                                   // out of time: continue next frame
+    chunkMap.set(ckey(job.cx,job.cz),job.ch);job=null;
+    if(!force&&performance.now()-t0>=budget)return;
   }
 }
 function resetChunks(){
+  if(job){chunkPool.push(job.ch);job=null;}
   for(const [k,ch] of chunkMap)releaseChunk(ch);
   chunkMap.clear();lastCX=lastCZ=1e9;need.length=0;
+}
+
+function gatherColliders(){   // copies solid scenery within ~10 m of the car into COL (read by the physics)
+  COL.n=0;
+  if(!COL.on||menuOpen)return;
+  const px=Car.pos.x,pz=Car.pos.z,cx=Math.floor(px/CH),cz=Math.floor(pz/CH);
+  for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){
+    const ch=chunkMap.get(ckey(cx+dx,cz+dz));if(!ch)continue;
+    for(let i=0;i<ch.nc;i++){
+      const o=i*4,x=ch.cl[o],z=ch.cl[o+1],r=ch.cl[o+2];
+      if(Math.abs(x-px)<10+r&&Math.abs(z-pz)<10+r&&COL.n<63){const t=COL.n*4;COL.d[t]=x;COL.d[t+1]=z;COL.d[t+2]=r;COL.d[t+3]=ch.cl[o+3];COL.n++;}
+    }
+  }
 }
 
 // ---------------- decor geometry ----------------
@@ -833,9 +942,9 @@ const GEO={
     part(new THREE.CylinderGeometry(0.15,0.15,0.8,5),0x4f8a3a,-0.88,1.7,0)
   ])
 };
-TRACKS[0].decor=[{geo:GEO.cactus,count:3,smin:0.9,smax:1.7,hmul:1,minW:0.97},{geo:GEO.rockRed,count:7,smin:0.6,smax:2.6,hmul:1,minW:0.9}];
-TRACKS[1].decor=[{geo:GEO.rockGrey,count:7,smin:1.0,smax:4.2,hmul:1,minW:0.85},{geo:GEO.spire,count:3,smin:1.2,smax:3.0,hmul:3.2,minW:0.9}];
-TRACKS[2].decor=[{geo:GEO.rockTan,count:4,smin:0.5,smax:1.9,hmul:1,minW:0.96},{geo:GEO.cactus,count:2,smin:0.7,smax:1.3,hmul:1,minW:0.97}];
+TRACKS[0].decor=[{geo:GEO.cactus,count:3,smin:0.9,smax:1.7,hmul:1,minW:0.97,cr:0.32,th:3.2},{geo:GEO.rockRed,count:7,smin:0.6,smax:2.6,hmul:1,minW:0.9,cr:0.8,th:0.7}];
+TRACKS[1].decor=[{geo:GEO.rockGrey,count:7,smin:1.0,smax:4.2,hmul:1,minW:0.85,cr:0.85,th:0.75},{geo:GEO.spire,count:3,smin:1.2,smax:3.0,hmul:3.2,minW:0.9,cr:0.7,th:1}];
+TRACKS[2].decor=[{geo:GEO.rockTan,count:4,smin:0.5,smax:1.9,hmul:1,minW:0.96,cr:0.8,th:0.65},{geo:GEO.cactus,count:2,smin:0.7,smax:1.3,hmul:1,minW:0.97,cr:0.32,th:3.2}];
 
 function rebuildDecor(T){
   for(const ch of allChunks){
@@ -925,16 +1034,25 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyR'&&!menuOpen)resetCar();
   if(e.code==='Escape'&&!e.repeat)toggleMenu();
   if(e.code==='KeyM'&&!e.repeat)Snd.toggle();
+  if(e.code==='KeyN'&&!e.repeat&&!menuOpen){setOpt('collide',SET.collide?0:1);toast('Collisions '+(SET.collide?'ON':'OFF'),1400);}
 });
 window.addEventListener('keyup',e=>{keys[e.code]=false;});
 window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;for(const k in tin)tin[k]=false;document.querySelectorAll('.tb.on').forEach(b=>b.classList.remove('on'));});
-const input={steer:0,gas:false,brake:false,hand:false};
+const input={steer:0,gas:false,brake:false,hand:false,thr:1};
 function readInput(){
-  if(menuOpen){input.steer=0;input.gas=input.brake=input.hand=false;return;}
+  const pd=padPoll();   // always polled: handles pad buttons + menu navigation
+  if(menuOpen){input.steer=0;input.gas=input.brake=input.hand=false;input.thr=1;return;}
   input.steer=((tin.right||keys.KeyD||keys.ArrowRight)?1:0)-((tin.left||keys.KeyA||keys.ArrowLeft)?1:0);
   input.gas=!!(tin.gas||keys.KeyW||keys.ArrowUp);
   input.brake=!!(tin.brake||keys.KeyS||keys.ArrowDown);
   input.hand=!!(tin.hand||keys.Space);
+  input.thr=1;
+  if(pd){
+    if(Math.abs(pd.steer)>Math.abs(input.steer))input.steer=pd.steer;
+    if(pd.gas>0.08){if(!input.gas)input.thr=clamp(pd.gas,0.15,1);input.gas=true;}   // analog trigger = partial throttle
+    if(pd.brake>0.08)input.brake=true;
+    if(pd.hand)input.hand=true;
+  }
 }
 function bindBtn(id,prop){
   const el=$(id);
@@ -965,7 +1083,7 @@ $('resume').addEventListener('click',()=>toggleMenu(false));
 const Snd=(function(){
   const AC=window.AudioContext||window.webkitAudioContext;
   const GEAR=[0,10,18,27,37];                 // gear change speeds (m/s) -> RPM sawtooth for the engine
-  let ctx=null,master=null,engG,engF,o1,o2,dirtG,dirtF,skidG,noiseBuf=null,muted=false;
+  let ctx=null,master=null,engG,engF,o1,o2,dirtG,dirtF,skidG,noiseBuf=null,muted=false,vol=1;
   try{muted=localStorage.getItem('dustrunner_mute')==='1';}catch(e){}
   const btn=$('bMute');
   function paint(){btn.innerHTML=muted?'&#128263;':'&#128266;';btn.classList.toggle('muted',muted);btn.setAttribute('aria-pressed',muted?'true':'false');}
@@ -976,7 +1094,7 @@ const Snd=(function(){
     if(ctx||!AC)return;
     try{ctx=new AC();}catch(e){ctx=null;return;}
     try{
-      master=ctx.createGain();master.gain.value=muted?0:0.8;master.connect(ctx.destination);
+      master=ctx.createGain();master.gain.value=muted?0:0.8*vol;master.connect(ctx.destination);
       const n=ctx.sampleRate*2,nb=ctx.createBuffer(1,n,ctx.sampleRate),d=nb.getChannelData(0);
       for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
       noiseBuf=nb;
@@ -1006,7 +1124,7 @@ const Snd=(function(){
     if(!v)init();
     if(ctx){
       master.gain.cancelScheduledValues(ctx.currentTime);
-      master.gain.setValueAtTime(v?0:0.8,ctx.currentTime);
+      master.gain.setValueAtTime(v?0:0.8*vol,ctx.currentTime);
       if(v)suspendCtx();else resume();      // a suspended context costs no CPU / battery
     }
     paint();
@@ -1054,30 +1172,235 @@ const Snd=(function(){
     if(!ctx)return;
     if(document.hidden)suspendCtx();else if(!muted)resume();
   });
+  function setVolume(v){vol=clamp(v,0,1);if(ctx&&!muted)master.gain.setTargetAtTime(0.8*vol,ctx.currentTime,0.05);}
   btn.addEventListener('click',function(){setMuted(!muted);});
   paint();
-  return {update:update,thump:thump,chime:chime,toggle:function(){setMuted(!muted);},unlock:unlock};
+  return {update:update,thump:thump,chime:chime,setVolume:setVolume,toggle:function(){setMuted(!muted);},unlock:unlock};
 })();
 let aAir=0,aMinVy=0,aCool=0;
+function bump(v){Snd.thump(v);if(v>=0.35)rumble(v);}   // sound + (if available) controller rumble
 function audioFrame(dt){
   aCool-=dt;
+  if(COL.hit>0){if(COL.hit>1.5)bump(clamp(COL.hit/12,0.25,1));COL.hit=0;}
   if(!menuOpen){
     // landing thump after real air time, scaled by impact speed
     if(Car.grounded===0){aAir+=dt;if(Car.vel.y<aMinVy)aMinVy=Car.vel.y;}
     else{
-      if(aAir>0.15&&aMinVy<-3&&aCool<=0){Snd.thump(-aMinVy/12);aCool=0.12;}
+      if(aAir>0.15&&aMinVy<-3&&aCool<=0){bump(-aMinVy/12);aCool=0.12;}
       aAir=0;aMinVy=0;
     }
     // suspension hitting the bump stop
-    if(aCool<=0){for(let i=0;i<4;i++){const w=WHEELS[i];if(w.contact&&w.x>PHYS.maxComp+0.03){Snd.thump(0.3);aCool=0.2;break;}}}
+    if(aCool<=0){for(let i=0;i<4;i++){const w=WHEELS[i];if(w.contact&&w.x>PHYS.maxComp+0.03){bump(0.3);aCool=0.2;break;}}}
   }
   let slip=0;
   for(let i=0;i<4;i++){const w=WHEELS[i];if(w.contact&&w.slipAmt>slip)slip=w.slipAmt;}
   slip=(slip-1)/4;
   if(input.brake&&!input.gas&&Car.fwdSpeed>3)slip=Math.max(slip,0.3);
   Snd.update({speed:Car.speed,grounded:Car.grounded,menu:menuOpen,slip:slip,
-    throttle:(input.gas&&!input.brake)?1:((input.brake&&!input.gas&&Car.fwdSpeed<1.2)?0.6:0)});
+    throttle:(input.gas&&!input.brake)?input.thr:((input.brake&&!input.gas&&Car.fwdSpeed<1.2)?0.6:0)});
 }
+
+// =====================================================================
+//  SETTINGS (saved in the browser) + CONTROLLER SUPPORT
+// =====================================================================
+const SKEY='dustrunner_settings';
+const SET={quality:'auto',scale:100,dist:3,dens:1,fps:0,showFps:1,vol:100,collide:1,pad:{}};
+try{
+  const sv=JSON.parse(localStorage.getItem(SKEY)||'null');
+  if(sv&&typeof sv==='object')for(const k in SET)if(k in sv&&typeof sv[k]===typeof SET[k])SET[k]=sv[k];
+}catch(e){}
+SET.scale=clamp(SET.scale,50,100);SET.dist=clamp(Math.round(SET.dist),1,3);SET.vol=clamp(SET.vol,0,100);
+if(!SET.pad||typeof SET.pad!=='object')SET.pad={};
+if(/[?&]q=low/.test(_qs))SET.quality='low';else if(/[?&]q=high/.test(_qs)||(/[?&]auto=0/.test(_qs)&&SET.quality==='auto'))SET.quality='high';
+function saveSet(){try{localStorage.setItem(SKEY,JSON.stringify(SET));}catch(e){}}
+const PRESET={low:{scale:65,dist:2,dens:0.5},medium:{scale:85,dist:3,dens:1},high:{scale:100,dist:3,dens:1}};
+let fixedQ=false,fpsCap=0;
+function setPR(v){v=Math.max(0.4,v);if(Math.abs(v-pixelRatio)>0.01){pixelRatio=v;renderer.setPixelRatio(v);}}
+function applySettings(boot){
+  fixedQ=SET.quality!=='auto';
+  const dens=fixedQ?SET.dens:(LOW?0.5:1);
+  if(fixedQ){setPR(PR_MAX*SET.scale/100);applyRadius(SET.dist);}
+  else{
+    if(boot&&LOW){const i=QL.findIndex(function(q){return q[1]<=2;});if(i>0)qLevel=i;}   // weak CPU: start with the shorter view
+    setQuality(qLevel);
+  }
+  fpsCap=SET.fps;
+  $('fps').style.display=SET.showFps?'':'none';
+  Snd.setVolume(SET.vol/100);
+  COL.on=!!SET.collide;
+  if(dens!==DENS){DENS=dens;if(!boot){resetChunks();updateChunks(true);}}
+}
+const DEFS=[
+  {k:'quality',l:'Graphics',t:'seg',o:[['auto','Auto'],['low','Low'],['medium','Medium'],['high','High'],['custom','Custom']]},
+  {k:'scale',l:'Render scale',t:'range',min:50,max:100,step:5,fmt:function(v){return v+'%';},adv:1},
+  {k:'dist',l:'Draw distance',t:'seg',o:[[1,'Near'],[2,'Medium'],[3,'Far']],adv:1},
+  {k:'dens',l:'Scenery',t:'seg',o:[[0,'Off'],[0.5,'Less'],[1,'Full']],adv:1},
+  {k:'fps',l:'FPS limit',t:'seg',o:[[30,'30'],[60,'60'],[0,'Max']]},
+  {k:'showFps',l:'FPS counter',t:'seg',o:[[1,'On'],[0,'Off']]},
+  {k:'vol',l:'Volume',t:'range',min:0,max:100,step:5,fmt:function(v){return v+'%';}},
+  {k:'collide',l:'Collisions',t:'seg',o:[[1,'On'],[0,'Off']]}
+];
+function buildSettings(){
+  const box=$('srows');box.innerHTML='';
+  DEFS.forEach(function(d){
+    const row=document.createElement('div');row.className='srow';
+    const lab=document.createElement('span');lab.className='slab';lab.textContent=d.l;row.appendChild(lab);
+    const ctl=document.createElement('div');ctl.className='seg';
+    if(d.t==='seg'){
+      d.o.forEach(function(o){
+        const b=document.createElement('button');b.textContent=o[1];b.dataset.v=String(o[0]);
+        b.addEventListener('click',function(){setOpt(d.k,o[0]);});ctl.appendChild(b);
+      });
+    }else{
+      const r=document.createElement('input');r.type='range';r.min=d.min;r.max=d.max;r.step=d.step;
+      const v=document.createElement('span');v.className='sval';
+      r.addEventListener('input',function(){setOpt(d.k,+r.value);});
+      ctl.appendChild(r);ctl.appendChild(v);d.r=r;d.v=v;
+    }
+    row.appendChild(ctl);box.appendChild(row);d.row=row;d.ctl=ctl;
+  });
+  refreshSettings();
+}
+function setOpt(k,v){
+  SET[k]=v;
+  if(k==='quality'&&PRESET[v])Object.assign(SET,PRESET[v]);
+  else if(k==='scale'||k==='dist'||k==='dens')SET.quality='custom';
+  saveSet();applySettings();refreshSettings();
+}
+function refreshSettings(){
+  const auto=SET.quality==='auto';
+  DEFS.forEach(function(d){
+    if(d.t==='seg'){const bs=d.ctl.children;for(let i=0;i<bs.length;i++)bs[i].classList.toggle('on',bs[i].dataset.v===String(SET[d.k]));}
+    else{d.r.value=SET[d.k];d.v.textContent=d.fmt(SET[d.k]);}
+    d.row.classList.toggle('dis',!!d.adv&&auto);
+  });
+}
+function showSettings(v){
+  $('menu').classList.toggle('insettings',v);
+  if(v){refreshSettings();padStatus();}
+}
+$('bSettings').addEventListener('click',function(){showSettings(true);});
+$('sBack').addEventListener('click',function(){showSettings(false);});
+
+// ---------------- game controller (Gamepad API) ----------------
+const PAD_DEF={gas:{b:7},brake:{b:6},hand:{b:0},reset:{b:3},menu:{b:9},mute:{b:8},steer:{a:0,base:0,d:1}};
+const PAD_ACT=[['gas','Gas'],['brake','Brake / reverse'],['hand','Handbrake'],['reset','Reset car'],['menu','Menu'],['mute','Mute'],['steer','Steering: push the stick left or right']];
+const Pad={on:false,id:'',std:true,prev:{},cap:null,hideDone:false,nv:{},sel:null,rum:0};
+const _po={steer:0,gas:0,brake:0,hand:false};
+function padGet(){
+  const l=navigator.getGamepads?navigator.getGamepads():null;
+  if(l)for(let i=0;i<l.length;i++){const g=l[i];if(g&&g.connected)return g;}
+  return null;
+}
+function padVal(g,bd){   // 0..1 for a binding (button or axis)
+  if(!bd)return 0;
+  if(bd.b!==undefined){const b=g.buttons[bd.b];return b?(typeof b==='object'?b.value||(b.pressed?1:0):(b?1:0)):0;}
+  if(bd.a!==undefined){const v=g.axes[bd.a];if(v===undefined)return 0;const rng=bd.d>0?1-bd.base:bd.base+1;return clamp((v-bd.base)*bd.d/(rng||1),0,1);}
+  return 0;
+}
+function padStatus(){
+  const st=$('padst');
+  if(Pad.cap)st.textContent='Press: '+PAD_ACT[Pad.cap.i][1]+'  ('+(Pad.cap.i+1)+'/'+PAD_ACT.length+')';
+  else st.textContent=Pad.on?(Pad.id.length>36?Pad.id.slice(0,36)+'\u2026':Pad.id)+(Pad.std?'':' \u2013 non-standard layout, try Remap'):'No controller detected (press a button on it)';
+  $('padSkip').style.display=$('padCancel').style.display=Pad.cap?'':'none';
+}
+function rumble(v){
+  const now=performance.now();if(!Pad.on||now<Pad.rum)return;
+  const g=padGet(),a=g&&g.vibrationActuator;
+  if(a&&a.playEffect){Pad.rum=now+150;try{const pr=a.playEffect('dual-rumble',{duration:140,strongMagnitude:clamp(v,0,1),weakMagnitude:clamp(v*0.6,0,1)});if(pr&&pr.catch)pr.catch(function(){});}catch(e){}}
+}
+function padBind(bd){   // bd=null skips the current action
+  const c=Pad.cap;if(!c)return;
+  if(bd)SET.pad[PAD_ACT[c.i][0]]=bd;
+  c.i++;c.rest=null;c.wait=true;
+  if(c.i>=PAD_ACT.length){Pad.cap=null;saveSet();toast('Controller buttons saved',1800);}
+  padStatus();
+}
+function padCapture(g){   // remap: waits for the pad to settle, then binds the next pressed button / moved axis
+  const c=Pad.cap,act=PAD_ACT[c.i][0];
+  if(!c.rest)c.rest=g.axes.slice();
+  let busy=false;
+  for(let b=0;b<g.buttons.length;b++)if(g.buttons[b].pressed||g.buttons[b].value>0.5)busy=true;
+  for(let a=0;a<g.axes.length;a++)if(Math.abs(g.axes[a]-c.rest[a])>0.35)busy=true;
+  if(c.wait){if(!busy)c.wait=false;return;}
+  if(!busy)return;
+  let bd=null;
+  if(act!=='steer')for(let b=0;b<g.buttons.length;b++)if(g.buttons[b].pressed||g.buttons[b].value>0.6){bd={b:b};break;}
+  if(!bd)for(let a=0;a<g.axes.length;a++){
+    const dv=g.axes[a]-c.rest[a];
+    if(Math.abs(dv)>0.6){bd=act==='steer'?{a:a,base:c.rest[a],d:1}:{a:a,base:c.rest[a],d:dv>0?1:-1};break;}
+  }
+  if(bd)padBind(bd);
+}
+function navItems(){
+  const m=$('menu'),inS=m.classList.contains('insettings');
+  const sel=inS?'#settings .seg button,#settings input[type=range],#sBack':'.card,#bSettings,#resume';
+  return Array.prototype.filter.call(m.querySelectorAll(sel),function(e){return e.offsetParent!==null&&!e.closest('.dis')&&e.style.display!=='none';});
+}
+function navPaint(items){
+  Array.prototype.forEach.call(document.querySelectorAll('.navf'),function(e){e.classList.remove('navf');});
+  if(Pad.sel&&items.indexOf(Pad.sel)>=0){Pad.sel.classList.add('navf');if(Pad.sel.scrollIntoView)Pad.sel.scrollIntoView({block:'nearest'});}
+}
+function padNav(g){   // D-pad / left stick + A (select) + B (back) in the menu
+  const now=performance.now(),bp=function(i){return !!(g.buttons[i]&&g.buttons[i].pressed);};
+  const ax=g.axes[0]||0,ay=g.axes[1]||0;
+  const D={l:bp(14)||ax<-0.6,r:bp(15)||ax>0.6,u:bp(12)||ay<-0.6,d:bp(13)||ay>0.6};
+  const A=bp(0),B=bp(1),aEdge=A&&!Pad.prev.a,bEdge=B&&!Pad.prev.b;
+  Pad.prev.a=A;Pad.prev.b=B;
+  const items=navItems();if(!items.length)return;
+  let any=aEdge||bEdge;for(const k in D)if(D[k])any=true;
+  if(!any){for(const k in D)Pad.nv[k]=0;return;}
+  if(!Pad.sel||items.indexOf(Pad.sel)<0){Pad.sel=items[0];navPaint(items);for(const k in D)Pad.nv[k]=D[k]?now+340:0;return;}
+  let i=items.indexOf(Pad.sel);
+  const rowOf=function(e){return e.closest('.srow')||e;};
+  for(const k in D){
+    if(!D[k]){Pad.nv[k]=0;continue;}
+    if(Pad.nv[k]&&now<Pad.nv[k])continue;
+    Pad.nv[k]=now+(Pad.nv[k]?110:340);
+    const cur=items[i];
+    if((k==='l'||k==='r')&&cur.type==='range'){
+      const st=+cur.step||1;cur.value=clamp(+cur.value+(k==='r'?st:-st),+cur.min,+cur.max);
+      cur.dispatchEvent(new Event('input'));
+    }else if(k==='l'||k==='r')i=clamp(i+(k==='r'?1:-1),0,items.length-1);
+    else{
+      const dir=k==='d'?1:-1;let j=i+dir;
+      while(j>=0&&j<items.length&&rowOf(items[j])===rowOf(items[i]))j+=dir;
+      if(j>=0&&j<items.length)i=j;
+    }
+  }
+  Pad.sel=items[i];navPaint(items);
+  if(aEdge&&Pad.sel.type!=='range')Pad.sel.click();
+  if(bEdge){if($('menu').classList.contains('insettings'))showSettings(false);else if(started)toggleMenu(false);}
+}
+function padPoll(){   // returns the pad's driving state (or null); also handles reset/menu/mute buttons and menu navigation
+  const g=padGet();
+  if(!g){if(Pad.on){Pad.on=false;padStatus();}return null;}
+  if(!Pad.on||Pad.id!==g.id){Pad.on=true;Pad.id=g.id;Pad.std=g.mapping==='standard';padStatus();}
+  if(Pad.cap){padCapture(g);return null;}
+  const B=Object.assign({},PAD_DEF,SET.pad),o=_po;
+  let sx=0;const sb=B.steer;
+  if(sb&&sb.a!==undefined){const v=g.axes[sb.a]||0;sx=Math.abs(v)<0.12?0:Math.sign(v)*(Math.abs(v)-0.12)/0.88;}
+  if(g.buttons[14]&&g.buttons[14].pressed)sx=-1;else if(g.buttons[15]&&g.buttons[15].pressed)sx=1;
+  o.steer=sx;o.gas=padVal(g,B.gas);o.brake=padVal(g,B.brake);o.hand=padVal(g,B.hand)>0.5;
+  const ks=['reset','menu','mute'];
+  for(let i=0;i<3;i++){
+    const k=ks[i],dn=padVal(g,B[k])>0.5;
+    if(dn&&!Pad.prev[k]){if(k==='menu')toggleMenu();else if(k==='mute')Snd.toggle();else if(!menuOpen)resetCar();}
+    Pad.prev[k]=dn;
+  }
+  if(menuOpen)padNav(g);
+  if(!Pad.hideDone&&(Math.abs(o.steer)>0.5||o.gas>0.5||o.brake>0.5)){Pad.hideDone=true;setTouch(false);}   // a pad is in use: hide the touch buttons
+  return o;
+}
+$('padRemap').addEventListener('click',function(){
+  if(!Pad.on){toast('Press a button on your controller first',2200);return;}
+  Pad.cap={i:0,rest:null,wait:true};padStatus();
+});
+$('padSkip').addEventListener('click',function(){padBind(null);});
+$('padCancel').addEventListener('click',function(){Pad.cap=null;padStatus();});
+$('padReset').addEventListener('click',function(){SET.pad={};saveSet();Pad.cap=null;padStatus();toast('Controller buttons reset',1600);});
+window.addEventListener('gamepadconnected',function(){toast('Controller connected',1600);padStatus();});
+window.addEventListener('gamepaddisconnected',function(){toast('Controller disconnected',1600);Pad.on=false;padStatus();});
 
 // =====================================================================
 //  GAME STATE / HUD
@@ -1091,7 +1414,7 @@ function fmtTime(t){const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')
 let toastTimer=0;
 function toast(msg,ms){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),ms||1800);}
 const el={spd:$('spdv'),t1:$('t1'),t2:$('t2'),trk:$('trk'),fps:$('fps')};
-let hudSpd=-1,hudT1='',hudT2='';
+let hudSpd=-1,hudT1='',hudT2='',dmN=-1,dmS='',bsN=-2,bsS='';
 function setText(node,v,cacheName){if(cacheName.v!==v){node.textContent=v;cacheName.v=v;}}
 const c1={v:''},c2={v:''};
 function updateHud(){
@@ -1103,9 +1426,9 @@ function updateHud(){
     const best=getBest(trackIndex);
     b='LAP '+Race.lap+'  \u00b7  BEST '+(best?fmtTime(best):'--');
   }else{
-    a=Math.floor(distance).toLocaleString()+' m';
+    {const dm=Math.floor(distance);if(dm!==dmN){dmN=dm;dmS=dm.toLocaleString()+' m';}a=dmS;}
     const best=getBest(trackIndex);
-    b='BEST '+(best?Math.floor(best).toLocaleString()+' m':'--');
+    {const bm=best?Math.floor(best):-1;if(bm!==bsN){bsN=bm;bsS='BEST '+(bm>=0?bm.toLocaleString()+' m':'--');}b=bsS;}
   }
   setText($('t1'),a,c1);setText($('t2'),b,c2);
 }
@@ -1117,7 +1440,9 @@ function buildMenu(){
     const d=document.createElement('div');d.className='card';
     d.innerHTML='<span class="num">'+(i+1)+'</span><h2>'+T.name+'</h2><p>'+T.desc+'</p><div class="best">'+bs+'</div><span class="go">DRIVE</span>';
     const go=e=>{e.preventDefault();startTrack(i);};
+    d.tabIndex=0;d.setAttribute('role','button');
     d.addEventListener('click',go);
+    d.addEventListener('keydown',e=>{if(e.code==='Enter'){e.preventDefault();startTrack(i);}});
     box.appendChild(d);
   });
 }
@@ -1129,6 +1454,7 @@ function toggleMenu(force){
   menuOpen=open;
   if(open)buildMenu();
   $('menu').classList.toggle('hide',!open);
+  if(!open){showSettings(false);Pad.sel=null;Array.prototype.forEach.call(document.querySelectorAll('.navf'),function(e){e.classList.remove('navf');});}
   $('resume').style.display=started?'inline-block':'none';
   for(const k in tin)tin[k]=false;
 }
@@ -1249,11 +1575,32 @@ function cullChunks(){
 //  MAIN LOOP
 // =====================================================================
 const DT=1/120;let acc=0,last=performance.now(),fAcc=0,fCnt=0,fpsAcc=0,fpsN=0,cooldown=0;
+// Quality levels: [pixel ratio, draw radius]. Steps DOWN quickly if really slow, steps back UP only
+// after a long stretch of perfect frames, and never retries a level that just failed (no flicker).
+const QL=[];
+[[PR_MAX,RAD_MAX],[Math.min(PR_MAX,1),RAD_MAX],[Math.min(PR_MAX,0.85),Math.min(RAD_MAX,2)],[Math.min(PR_MAX,0.7),Math.min(RAD_MAX,2)]].forEach(function(q){const p=QL[QL.length-1];if(!p||p[0]!==q[0]||p[1]!==q[1])QL.push(q);});
+let qLevel=0,qMin=0,qBad=0,qGood=0,qHold=0,qRaisedAt=-1e9;
+function setQuality(i){qLevel=i;const q=QL[i];setPR(q[0]);applyRadius(q[1]);}
+function qualityStep(avg,now){
+  if(qHold>0)qHold--;
+  const ref=fpsCap||60;                       // an FPS limit counts as full speed
+  if(avg>1/(ref*0.7)){qBad++;qGood=0;}
+  else if(avg<1/(ref*0.92)){qGood++;qBad=0;}
+  else qBad=0;
+  if(qBad>=2&&qHold===0&&qLevel<QL.length-1){
+    if(now-qRaisedAt<30000)qMin=qLevel+1;      // we just tried a better level and it failed: never retry it
+    setQuality(qLevel+1);qBad=0;qHold=6;
+  }else if(qGood>=20&&qHold===0&&qLevel>qMin){
+    setQuality(qLevel-1);qRaisedAt=now;qGood=0;qHold=3;
+  }
+}
 function frame(now){
   requestAnimationFrame(frame);
+  if(fpsCap&&now-last<1000/fpsCap-2)return;   // FPS limit: skip this display frame
   const raw=(now-last)/1000;last=now;
   const dt=Math.min(raw,0.05);
   readInput();
+  gatherColliders();
   acc+=dt;let steps=0;
   while(acc>=DT&&steps<6){
     if(!stepPhysics(DT,input)){resetCar();acc=0;break;}
@@ -1280,7 +1627,7 @@ function frame(now){
     if((Car.upY<0.5||Car.grounded===0)&&Car.speed<2){stuckT+=dt;if(stuckT>2.5){toast('Stuck? Press R or tap the reset button',2200);stuckT=-4;}}
     else if(stuckT>0)stuckT=0;
   }
-  updateChunks(false);
+  updateChunks(false,CHUNK_BUDGET);
   updateCamera(dt);
   skyGroup.position.copy(camera.position);
   updateVisuals(dt);
@@ -1291,18 +1638,20 @@ function frame(now){
 
   // adaptive resolution (keeps low-end devices near 60fps)
   if(raw<0.25){fAcc+=raw;fCnt++;fpsAcc+=raw;fpsN++;}
-  if(fpsAcc>0.5){el.fps.textContent=Math.round(fpsN/fpsAcc)+' fps';fpsAcc=0;fpsN=0;}
-  if(fCnt>=60){
+  if(fpsAcc>0.5){el.fps.textContent=Math.round(fpsN/fpsAcc)+' fps'+(qLevel&&!fixedQ?' \u00b7 Q'+qLevel:'');fpsAcc=0;fpsN=0;}
+  if(fAcc>=1.0){
     const avg=fAcc/fCnt;fAcc=0;fCnt=0;
-    if(cooldown>0)cooldown--;
-    if(avg>1/46&&pixelRatio>0.6){pixelRatio=Math.max(0.6,pixelRatio-0.15);renderer.setPixelRatio(pixelRatio);cooldown=8;}
-    else if(avg<1/57&&pixelRatio<PR_MAX&&cooldown===0){pixelRatio=Math.min(PR_MAX,pixelRatio+0.1);renderer.setPixelRatio(pixelRatio);cooldown=3;}
+    if(!fixedQ)qualityStep(avg,now);
   }
 }
 
 // ---------------- boot ----------------
+buildSettings();
+applySettings(true);
 buildMenu();
+padStatus();
 loadTrack(0);
+if(/[?&]debug/.test(_qs))window.__dr={Car:Car,COL:COL,chunkMap:chunkMap,SET:SET,Pad:Pad,placeCar:placeCar,H:H,input:input};
 renderer.render(scene,camera);
 requestAnimationFrame(frame);
 })();
