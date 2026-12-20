@@ -88,6 +88,7 @@ h1{margin:0;font-size:clamp(30px,7vw,56px);letter-spacing:.14em;font-weight:900;
 .sfoot{text-align:center;margin-top:14px}
 .navf{outline:3px solid #ffd27a;outline-offset:2px}
 kbd{background:rgba(255,255,255,.15);border-radius:5px;padding:1px 6px;font-family:inherit}
+@media (max-height:560px){.card p{display:none}.card{padding:12px}.sub{margin-bottom:10px}}
 @media (max-width:600px){
   .ib{width:36px;height:36px;font-size:17px;border-radius:10px}
   #hr{gap:5px}
@@ -327,7 +328,7 @@ function heightPath(T,x,z){
   let dl=RQ.delta;
   if(follow>0.001&&w>0)dl+=(softDelta(T.P,x,z,45,dl)-dl)*w;
   const terr=base+dl*follow+wallTerm(T,x,z,d);
-  S.w=w;S.grip=1+(T.offGrip-1)*w;
+  S.w=w;S.grip=(T.roadGrip||1)+(T.offGrip-(T.roadGrip||1))*w;
   if(w>=1)return terr;
   const road=RQ.y-RQ.bank*RQ.lat+T.roadNoise(x,z);
   return road+(terr-road)*w;
@@ -376,7 +377,23 @@ const TRACKS=[
    desc:'Infinite procedural dunes. Terrain streams in ahead and vanishes behind you. How far can you go?',
    height:heightEndless,offGrip:0.8,
    pal:{g1:0xe6c27a,g2:0xd8b068,rock:0xb58a52,road1:0xb08052,road2:0xa07346,hi:0xf1dca4},
-   sky:{top:0x35508f,hor:0xffc08a,fog:0xf2bd8c,sun:[0.2,0.35,-0.9],dust:0xe6c48f}}
+   sky:{top:0x35508f,hor:0xffc08a,fog:0xf2bd8c,sun:[0.2,0.35,-0.9],dust:0xe6c48f}},
+ { id:3,key:'frozen',name:'Frozen Pass',mode:'lap',seed:4444,
+   desc:'Icy mountain pass: packed snow, long sweepers and pine forests. Low grip turns every corner into a slide.',
+   ctrl:[[0,0],[0,-160],[80,-280],[220,-320],[330,-260],[360,-140],[300,-40],[190,10],[100,90],[130,190],[250,240],[300,340],[220,420],[80,400],[-40,330],[-90,220],[-60,100]],
+   halfW:6.5,blend:12,follow:30,bankK:16,bankMax:0.2,elevAmp:5.5,elevF:[3,5],baseFollow:0.5,wall:20,wallRough:3,offGrip:0.62,roadGrip:0.8,drag:1.5,
+   base:(x,z)=>{const r=1-Math.abs(fbm(x/150,z/150,3));return r*r*18+fbm(x/48,z/48,3)*3.2;},
+   roadNoise:(x,z)=>(vnoise(x/10,z/10)-0.5)*0.26,
+   pal:{g1:0xf1f6fa,g2:0xdbe6ef,rock:0x6e7683,road1:0xa9b9c9,road2:0x93a6b9,hi:0xffffff},
+   sky:{top:0x5b8cc4,hor:0xe6f0f8,fog:0xdde9f3,sun:[0.4,0.45,-0.8],dust:0xf4f8fb}},
+ { id:4,key:'forest',name:'Mudwood Forest',mode:'lap',seed:5555,
+   desc:'Heavy offroad: a narrow muddy trail through dense pines. Deep ruts, steep hills and trees right at the edge.',
+   ctrl:[[0,0],[0,-120],[-60,-210],[-170,-250],[-260,-190],[-280,-80],[-220,10],[-120,40],[-90,130],[-150,220],[-120,320],[-20,350],[60,290],[90,190],[70,90]],
+   halfW:4,blend:16,follow:26,bankK:12,bankMax:0.18,elevAmp:7,elevF:[3,5],baseFollow:0.55,wall:9,wallRough:2.5,offGrip:0.55,roadGrip:0.72,drag:5,fogK:0.8,
+   base:(x,z)=>fbm(x/85,z/85,3)*9+fbm(x/24,z/24,2)*1.8,
+   roadNoise:(x,z)=>(vnoise(x/6,z/6)-0.5)*0.7+(vnoise(x/2.8,z/2.8)-0.5)*0.22,
+   pal:{g1:0x3f5d34,g2:0x2f4a2a,rock:0x5d5348,road1:0x6e4c31,road2:0x58391f,hi:0x7f9a52},
+   sky:{top:0x6f8fa8,hor:0xcdd9d2,fog:0xb3c3b9,sun:[-0.3,0.5,-0.8],dust:0x7a5535}}
 ];
 function prepareTrack(T){
   SEED=T.seed;
@@ -396,6 +413,7 @@ const WHEELS=[
 ].map(w=>Object.assign(w,{arm:new V3(),cp:new V3(),n:new V3(0,1,0),x:0,t:0,contact:false,len:PHYS.restLen,visLen:PHYS.restLen,spin:0,spinVel:0,surf:1,ar:0,fs:0,slipAmt:0}));
 const BODY_PTS=[[-0.8,-0.42,-1.9],[0.8,-0.42,-1.9],[-0.8,-0.42,1.9],[0.8,-0.42,1.9],[-0.7,0.75,-0.4],[0.7,0.75,-0.4],[-0.7,0.75,0.8],[0.7,0.75,0.8]];
 const IX=1.3*PHYS.mass/12*(1.0*1.0+4.0*4.0), IY=1.3*PHYS.mass/12*(1.8*1.8+4.0*4.0), IZ=1.3*PHYS.mass/12*(1.8*1.8+1.0*1.0);
+const ENV={drag:0};   // extra rolling drag on soft surfaces (mud / deep snow), set per track
 const COL={n:0,d:new Float32Array(256),on:true,hit:0,rest:0.18}; // scenery colliders near the car (x,z,radius,top), refilled every frame
 const COL_PTS=BODY_PTS.concat([[-1.15,0,-1.35],[1.15,0,-1.35],[-1.15,0,1.3],[1.15,0,1.3],      // wheels
   [-0.4,-0.3,-1.95],[0,-0.3,-1.95],[0.4,-0.3,-1.95],[-0.4,-0.3,1.95],[0,-0.3,1.95],[0.4,-0.3,1.95], // bumpers (no gaps: thin cacti must not slip through)
@@ -502,7 +520,7 @@ function stepPhysics(dt,inp){
     // longitudinal
     let Fx=Fe;
     if(rear&&inp.hand)Fx*=0.3;
-    Fx-=P.rollRes*N*clamp(vf*1.5,-1,1);
+    Fx-=P.rollRes*(1+ENV.drag*(1-w.surf))*N*clamp(vf*1.5,-1,1);
     if(braking)Fx-=Math.sign(vf)*Math.min(P.brakeForce*0.25,mEff*Math.abs(vf)/dt*0.8);
     if(rear&&inp.hand)Fx-=Math.sign(vf)*Math.min(P.handForce*0.5,mEff*Math.abs(vf)/dt*0.8);
     if(drive===0&&!braking&&!(rear&&inp.hand)){
@@ -754,7 +772,8 @@ function applyTheme(T){
   }
   ca.needsUpdate=true;
   scene.background=new THREE.Color(s.fog);
-  scene.fog=new THREE.Fog(s.fog,FOG_FAR*0.32,FOG_FAR);
+  FOG_K=T.fogK||1;
+  scene.fog=new THREE.Fog(s.fog,FOG_FAR*FOG_K*0.32,FOG_FAR*FOG_K);
   sunDir.set(s[ 'sun' ][0],s.sun[1],s.sun[2]).normalize();
   sun.position.copy(sunDir).multiplyScalar(100);
   sunDisc.position.copy(sunDir).multiplyScalar(420);sunDisc.lookAt(0,0,0);
@@ -773,7 +792,7 @@ const _qs=(typeof location!=='undefined'&&location.search)||'';
 const LOW=/[?&]q=low/.test(_qs)||(!/[?&]q=high/.test(_qs)&&(navigator.hardwareConcurrency||8)<=4); // low-end: smaller draw distance
 const CH=48,SEG=24,STEP=CH/SEG,RAD_MAX=3,GRID=2*RAD_MAX+1,BW=SEG+3;
 let DENS=1;                                   // scenery density 0..1 (settings)
-let RAD=RAD_MAX,FOG_FAR=RAD*CH-4;
+let RAD=RAD_MAX,FOG_FAR=RAD*CH-4,FOG_K=1;
 const idxArr=new Uint16Array(SEG*SEG*6);
 (function(){let k=0;for(let j=0;j<SEG;j++)for(let i=0;i<SEG;i++){const a=j*(SEG+1)+i,b=a+1,c=a+SEG+1,d=c+1;idxArr[k++]=a;idxArr[k++]=c;idxArr[k++]=b;idxArr[k++]=b;idxArr[k++]=c;idxArr[k++]=d;}})();
 const sharedIndex=new THREE.BufferAttribute(idxArr,1);
@@ -790,7 +809,7 @@ function makeChunk(){
   pa.setUsage(THREE.DynamicDrawUsage);na.setUsage(THREE.DynamicDrawUsage);ca.setUsage(THREE.DynamicDrawUsage);
   g.setAttribute('position',pa);g.setAttribute('normal',na);g.setAttribute('color',ca);g.setIndex(sharedIndex);
   const mesh=new THREE.Mesh(g,terrainMat);mesh.frustumCulled=false;mesh.visible=false;scene.add(mesh);
-  const ch={mesh,pos,nor,col,pa,na,ca,decor:[],cx:0,cz:0,sphere:new THREE.Sphere(),cl:new Float32Array(64),nc:0};
+  const ch={mesh,pos,nor,col,pa,na,ca,decor:[],cx:0,cz:0,sphere:new THREE.Sphere(),cl:new Float32Array(128),nc:0};
   allChunks.push(ch);return ch;
 }
 for(let i=0;i<GRID*GRID+6;i++)chunkPool.push(makeChunk());
@@ -845,7 +864,7 @@ function* chunkJob(ch,cx,cz){
       if(k>=Math.ceil(c.count*DENS)||w<c.minW)dummy.scale.set(0,0,0);
       else{
         dummy.scale.set(sc,sc*c.hmul,sc);
-        if(c.cr){const hg=c.th*sc*c.hmul;if(hg>=0.5&&ch.nc<16){const o=ch.nc*4;ch.cl[o]=px;ch.cl[o+1]=pz;ch.cl[o+2]=c.cr*sc;ch.cl[o+3]=y+hg;ch.nc++;}}   // only objects tall enough to matter are solid
+        if(c.cr){const hg=c.th*sc*c.hmul;if(hg>=0.5&&ch.nc<32){const o=ch.nc*4;ch.cl[o]=px;ch.cl[o+1]=pz;ch.cl[o+2]=c.cr*sc;ch.cl[o+3]=y+hg;ch.nc++;}}   // only objects tall enough to matter are solid
       }
       dummy.updateMatrix();im.setMatrixAt(k,dummy.matrix);
       if((k&1)===1)yield;
@@ -862,7 +881,7 @@ let lastCX=1e9,lastCZ=1e9,job=null;const need=[];
 function applyRadius(r){   // draw distance (chunk rings) + matching fog
   if(r===RAD)return;
   RAD=r;FOG_FAR=RAD*CH-4;
-  if(scene.fog){scene.fog.near=FOG_FAR*0.32;scene.fog.far=FOG_FAR;}
+  if(scene.fog){scene.fog.near=FOG_FAR*FOG_K*0.32;scene.fog.far=FOG_FAR*FOG_K;}
   lastCX=lastCZ=1e9;       // forces the chunk set to be re-evaluated
 }
 function nextJob(){
@@ -942,6 +961,20 @@ const GEO={
     part(new THREE.CylinderGeometry(0.15,0.15,0.8,5),0x4f8a3a,-0.88,1.7,0)
   ])
 };
+function pineGeo(snow){   // 3-tier low-poly pine (with snow caps when snow=true)
+  const l=[part(new THREE.CylinderGeometry(0.28,0.36,1.4,5),0x5b4333,0,0.7,0)];
+  [[1.7,2.6,2.4],[1.35,2.3,3.8],[0.95,2.0,5.1]].forEach(function(t){
+    l.push(part(new THREE.ConeGeometry(t[0],t[1],6),snow?0x2d5a45:0x2b6338,0,t[2],0));
+    if(snow){const h=t[1]*0.58,r=t[0]/t[1]*h*1.06;l.push(part(new THREE.ConeGeometry(r,h,6),0xe9f1f5,0,t[2]+t[1]/2+0.04-h/2,0));}
+  });
+  return merge(l);
+}
+GEO.pine=pineGeo(false);GEO.pineSnow=pineGeo(true);
+GEO.rockSnow=colored(jitterRock(0,9.1,0.8),0xcfd8e0);
+GEO.rockMoss=colored(jitterRock(0,5.5,0.8),0x6a7460);
+GEO.bush=colored(jitterRock(0,2.2,0.7),0x3f7a38);
+TRACKS[3].decor=[{geo:GEO.pineSnow,count:8,smin:0.9,smax:1.7,hmul:1,minW:0.5,cr:0.38,th:6.4},{geo:GEO.rockSnow,count:4,smin:0.7,smax:2.6,hmul:1,minW:0.9,cr:0.82,th:0.72}];
+TRACKS[4].decor=[{geo:GEO.pine,count:13,smin:0.9,smax:1.8,hmul:1,minW:0.15,cr:0.38,th:6.4},{geo:GEO.rockMoss,count:5,smin:0.6,smax:2.4,hmul:1,minW:0.5,cr:0.82,th:0.72},{geo:GEO.bush,count:9,smin:0.7,smax:1.5,hmul:1,minW:0.1}];
 TRACKS[0].decor=[{geo:GEO.cactus,count:3,smin:0.9,smax:1.7,hmul:1,minW:0.97,cr:0.32,th:3.2},{geo:GEO.rockRed,count:7,smin:0.6,smax:2.6,hmul:1,minW:0.9,cr:0.8,th:0.7}];
 TRACKS[1].decor=[{geo:GEO.rockGrey,count:7,smin:1.0,smax:4.2,hmul:1,minW:0.85,cr:0.85,th:0.75},{geo:GEO.spire,count:3,smin:1.2,smax:3.0,hmul:3.2,minW:0.9,cr:0.7,th:1}];
 TRACKS[2].decor=[{geo:GEO.rockTan,count:4,smin:0.5,smax:1.9,hmul:1,minW:0.96,cr:0.8,th:0.65},{geo:GEO.cactus,count:2,smin:0.7,smax:1.3,hmul:1,minW:0.97,cr:0.32,th:3.2}];
@@ -1407,7 +1440,7 @@ window.addEventListener('gamepaddisconnected',function(){toast('Controller disco
 // =====================================================================
 let menuOpen=true,started=false,trackIndex=0,distance=0,lastX=0,lastZ=0,stuckT=0,saveT=0;
 const bestKey=i=>'dustrunner_best_'+i;
-const bests=[0,1,2].map(i=>{try{const v=parseFloat(localStorage.getItem(bestKey(i)));return isFinite(v)?v:null;}catch(e){return null;}});
+const bests=TRACKS.map((T,i)=>{try{const v=parseFloat(localStorage.getItem(bestKey(i)));return isFinite(v)?v:null;}catch(e){return null;}});
 function getBest(i){return bests[i];}
 function setBest(i,v){bests[i]=v;try{localStorage.setItem(bestKey(i),String(v));}catch(e){}}
 function fmtTime(t){const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(1);}
@@ -1462,6 +1495,7 @@ function resetRace(){Race.idx=0;Race.prog=0;Race.lap=1;Race.time=0;Race.running=
 function loadTrack(i){
   trackIndex=i;const T=TRACKS[i];prepareTrack(T);TRACK=T;
   applyTheme(T);dustMat.uniforms.uColor.value.set(T.sky.dust);
+  ENV.drag=T.drag||0;
   const sp=startPose(T);placeCar(sp.x,sp.z,sp.yaw);
   resetChunks();rebuildDecor(T);buildFurniture(T);
   updateChunks(true);
